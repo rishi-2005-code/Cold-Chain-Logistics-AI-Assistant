@@ -1,6 +1,7 @@
 import os
 import urllib
 import requests
+from src.db_config import odbc_connection_string
 from src.weather_validation import validate_coordinates, format_weather
 from pathlib import Path
 from dotenv import load_dotenv
@@ -87,24 +88,18 @@ def query_telemetry_db(sql_query: str) -> str:
     Risk_Classification, Delay_Probability, Port_Congestion_Level, Route_Risk_Index.
     Always write standard T-SQL queries.
     """
-    connection_string = (
-            f"DRIVER={{ODBC Driver 18 for SQL Server}};"
-            f"SERVER={db_host},{db_port};"
-            f"DATABASE=master;"
-            f"UID={db_user};"
-            f"PWD={db_password};"
-            f"Encrypt=no;"
-            f"TrustServerCertificate=yes;"
-        )
-
+    try:
+        connection_string = odbc_connection_string(db_host, db_port, db_user, db_password)
+    except ValueError:
+        return "Telemetry database configuration is incomplete."
     params = urllib.parse.quote_plus(connection_string)
     
-    engine = create_engine(f"mssql+pyodbc:///?odbc_connect={params}")
-    
+    engine = None
     try:
         if not sql_query.strip().upper().startswith("SELECT"):
             return "SECURITY BLOCK: Only SELECT operations are authorized on this view."
             
+        engine = create_engine(f"mssql+pyodbc:///?odbc_connect={params}")
         with engine.connect() as conn:
             cursor = conn.execute(text(sql_query))
             columns = list(cursor.keys())
@@ -118,8 +113,11 @@ def query_telemetry_db(sql_query: str) -> str:
                 formatted_output += str(tuple(row)) + "\n"
                 
             return formatted_output
-    except Exception as e:
-        return f"Database Error: {str(e)}"
+    except Exception:
+        return "Telemetry database query failed. Check database connectivity and permissions."
+    finally:
+        if engine is not None:
+            engine.dispose()
 
 @tool
 def fetch_corridor_conditions(latitude: float, longitude: float) -> str:

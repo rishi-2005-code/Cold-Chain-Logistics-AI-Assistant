@@ -1,6 +1,7 @@
 import os
 import urllib
 import requests
+from src.weather_validation import validate_coordinates, format_weather
 from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
@@ -124,29 +125,20 @@ def query_telemetry_db(sql_query: str) -> str:
 def fetch_corridor_conditions(latitude: float, longitude: float) -> str:
     """
     Fetches real-time weather and corridor conditions from a live REST API for given GPS coordinates.
-    Provides temperature, wind speed, and computed corridor congestion index.
+    Provides observed temperature and wind speed, with an illustrative wind threshold, not actual congestion.
     """
     try:
-        url = f"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&current_weather=true"
-        response = requests.get(url, timeout=6)
+        validate_coordinates(latitude, longitude)
+    except ValueError as exc:
+        return str(exc)
+    try:
+        response = requests.get("https://api.open-meteo.com/v1/forecast",
+            params={"latitude":latitude,"longitude":longitude,"current_weather":"true",
+                    "temperature_unit":"celsius","wind_speed_unit":"kmh"}, timeout=6)
         response.raise_for_status()
-        
-        payload = response.json().get("current_weather", {})
-        temp = payload.get("temperature", "N/A")
-        wind = payload.get("windspeed", 0.0)
-        
-        congestion_index = 8.5 if wind > 10.0 else 2.5
-        status_note = "High Transit Disruption" if wind > 10.0 else "Corridor Normal"
-        
-        return (
-            f"--- LIVE CORRIDOR TELEMETRY ---\n"
-            f"Target GPS: {latitude}, {longitude}\n"
-            f"External Temp: {temp}°C | Wind Speed: {wind} km/h\n"
-            f"Corridor Risk: {status_note} (Congestion Index: {congestion_index}/10)\n"
-            f"-------------------------------"
-        )
-    except Exception as e:
-        return f"Corridor API Communication Failure: {str(e)}"
+        return format_weather(response.json(),latitude,longitude)
+    except (requests.RequestException, ValueError):
+        return "Corridor weather service unavailable; transit risk cannot be assessed."
 
 @tool
 def search_compliance_sop(query: str) -> str:

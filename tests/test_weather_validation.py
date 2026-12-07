@@ -1,0 +1,19 @@
+import unittest
+from src.weather_validation import validate_coordinates, format_weather
+
+class WeatherTests(unittest.TestCase):
+    def test_coordinates(self):
+        for lat,lon in [(91,0),(0,181),(float("nan"),0),(True,0)]:
+            with self.assertRaises(ValueError):
+                validate_coordinates(lat,lon)
+        validate_coordinates(-90,180)
+    def test_missing_is_unknown(self):
+        for payload in [{},{"current_weather":{"temperature":20}},{"current_weather":{"temperature":20,"windspeed":-1}}]:
+            self.assertIn("cannot be assessed",format_weather(payload,0,0))
+    def test_valid_observation(self):
+        r=format_weather({"current_weather":{"temperature":20,"windspeed":12}},0,0)
+        self.assertIn("Wind threshold exceeded",r)
+        self.assertIn("Not a measured congestion",r)
+    def test_units(self):
+        r=format_weather({"current_weather":{"temperature":20,"windspeed":12},"current_weather_units":{"windspeed":"mph"}},0,0)
+        self.assertIn("Unexpected weather units",r)

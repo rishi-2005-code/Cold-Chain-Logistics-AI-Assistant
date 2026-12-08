@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone
 from src.weather_validation import validate_coordinates, format_weather
 
 class WeatherTests(unittest.TestCase):
@@ -17,3 +18,14 @@ class WeatherTests(unittest.TestCase):
     def test_units(self):
         r=format_weather({"current_weather":{"temperature":20,"windspeed":12},"current_weather_units":{"windspeed":"mph"}},0,0)
         self.assertIn("Unexpected weather units",r)
+    def test_freshness_and_invalid_time(self):
+        now=datetime(2026,1,1,12,tzinfo=timezone.utc)
+        def report(time, offset=0):
+            return format_weather({"utc_offset_seconds":offset,"current_weather":{"temperature":20,"windspeed":12,"time":time}},0,0,now=now)
+        self.assertIn("within freshness window",report("2026-01-01T11:30"))
+        for time in ("2026-01-01T08:00","2026-01-01T13:00"):
+            self.assertIn("cannot be assessed",report(time))
+        self.assertIn("freshness unknown",report("not a timestamp"))
+        self.assertIn("freshness unknown",report("2026-01-01T11:30",3600))
+        with self.assertRaises(ValueError):
+            validate_coordinates(10**1000,0)

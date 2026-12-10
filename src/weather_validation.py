@@ -1,5 +1,6 @@
 """Validate weather observations without treating missing data as safe."""
 import math
+import re
 from datetime import datetime, timezone, timedelta
 
 def finite_number(value):
@@ -27,10 +28,11 @@ def format_weather(payload, latitude, longitude, *, now=None):
         return "Unexpected weather units; transit risk cannot be assessed."
     observed = weather.get("time")
     freshness = "Observation freshness unknown"
-    if isinstance(observed,str):
+    if isinstance(observed,str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?",observed):
         try:
             timestamp=datetime.fromisoformat(observed.replace("Z","+00:00"))
-            if timestamp.tzinfo is None and payload.get("utc_offset_seconds")==0:
+            observed=timestamp.isoformat()
+            if timestamp.tzinfo is None and type(payload.get("utc_offset_seconds")) is int and payload["utc_offset_seconds"]==0:
                 timestamp=timestamp.replace(tzinfo=timezone.utc)
             if timestamp.tzinfo is not None:
                 age=(now or datetime.now(timezone.utc))-timestamp
@@ -39,6 +41,8 @@ def format_weather(payload, latitude, longitude, *, now=None):
                 freshness="Observation timestamp within freshness window"
         except (ValueError,OverflowError):
             observed=None
+    else:
+        observed=None
     note = "Wind threshold exceeded" if wind > 10 else "Wind threshold not exceeded"
     return (f"GPS: {latitude}, {longitude}\nExternal temperature: {temp} °C | Wind: {wind} km/h\n"
             f"Observation time: {observed if isinstance(observed,str) else 'not supplied'}\n"

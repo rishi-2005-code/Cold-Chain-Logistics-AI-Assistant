@@ -17,6 +17,8 @@ def validate_coordinates(latitude, longitude):
 
 def format_weather(payload, latitude, longitude, *, now=None):
     validate_coordinates(latitude,longitude)
+    if now is not None and (not isinstance(now, datetime) or now.utcoffset() is None):
+        raise ValueError("Reference clock must be a timezone-aware datetime")
     weather = payload.get("current_weather") if isinstance(payload,dict) else None
     if not isinstance(weather,dict):
         return "Corridor weather unavailable; transit risk cannot be assessed."

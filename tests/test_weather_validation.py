@@ -40,3 +40,20 @@ class WeatherTests(unittest.TestCase):
             self.assertNotIn(value,result)
         self.assertIn("freshness unknown",report("2026-01-01T11:30",False))
         self.assertIn("within freshness window",report("2026-01-01T11:30Z"))
+
+    def test_reference_clock_validation_and_timezone_equivalence(self):
+        from datetime import timedelta
+        payload = {"current_weather": {"temperature": 20, "windspeed": 12,
+                                       "time": "2026-01-01T11:30Z"}}
+        for invalid in (datetime(2026, 1, 1, 12), "2026-01-01T12:00Z", False):
+            with self.subTest(clock=invalid):
+                with self.assertRaises(ValueError):
+                    format_weather(payload, 0, 0, now=invalid)
+        utc = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+        ist = utc.astimezone(timezone(timedelta(hours=5, minutes=30)))
+        self.assertEqual(format_weather(payload, 0, 0, now=utc),
+                         format_weather(payload, 0, 0, now=ist))
+        for delta in (timedelta(hours=2), timedelta(minutes=-15)):
+            observed = datetime.fromisoformat("2026-01-01T11:30+00:00")
+            self.assertIn("within freshness window",
+                          format_weather(payload, 0, 0, now=observed+delta))

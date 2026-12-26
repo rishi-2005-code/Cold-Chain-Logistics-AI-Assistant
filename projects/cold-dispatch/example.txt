@@ -1,0 +1,11 @@
+# Two stores need 10 crates each. Taking North -> Market first strands Clinic.
+depot North 10
+depot South 10
+store Market 10 60
+store Clinic 10 45
+# lane  from   to     capacity minutes paise_per_crate refrigerated
+lane North Market 10 20 100 1
+lane North Clinic 10 45 200 1
+lane South Market 10 35 250 1
+lane South Clinic 10 70  10 1
+lane South Clinic 10 20   5 0
